@@ -1,12 +1,11 @@
-// CRUMBLEWORKS — a physics sandbox game (Node 22, standard library only): the game is this
-// directory's game/ folder, plain static files a desktop browser loads offline (game/index.html
-// and its ES modules, no library and no network request), and the program hands it in. It copies
-// game/ and screenshots/ from beside this file to /output and writes /output/dossier.json, the
-// summary the judge reads, with the vendored make.fun library. Build with the mouse: beams, boxes,
-// balls, wheels, springs, ropes, explosives, balloons and anchors, in 6 contracts plus free play;
-// the screenshots in screenshots/ are real renders of the game in a browser (first by name is
-// the cover). Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
+// CRUMBLEWORKS — hand-in program for a 2D physics sandbox game (Node 22, standard library
+// only). The game itself lives in game/: plain static files a desktop browser loads offline,
+// game/index.html plus its ES modules, no libraries and no network requests. This program copies
+// game/ and screenshots/ from beside this file into /output and writes /output/dossier.json, the
+// summary the judge reads, using the vendored make.fun library. The player builds with the mouse
+// from eleven parts — beams, boxes, balls, wheels, springs, ropes, powder barrels, balloons and
+// anchors — across six contracts plus free play, and the screenshots in screenshots/ are genuine
+// renders of the game running in a browser (the first by name is the cover).
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
@@ -25,6 +24,9 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
+// Hand-in limits for CRUMBLEWORKS: the dossier may hold at most 4 screenshots of 256 KiB
+// each, game/ at most 993 entries and 48 MiB, and every game/ path at most 1000 bytes —
+// anything over those caps refuses the entry outright, so keep the game lean.
 // CRUMBLEWORKS hand-in: the scorer's own caps (reference/gate.json) — only text_max_bytes shapes
 // the bytes; the others refuse an entry the scorer would refuse (more than 4 screenshots or one
 // over 256 KiB; more than 993 files in game/ or 48 MiB of game files, in all, or a path under
