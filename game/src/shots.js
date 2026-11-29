@@ -46,7 +46,33 @@ function runSteps(world, fx, audio, n, onBreak) {
   }
 }
 
+// Move a whole part (every particle, current and previous position)
+// without giving it any velocity.
+function shiftPart(part, dx, dy) {
+  for (const p of part.particles) {
+    p.x += dx; p.ox += dx;
+    p.y += dy; p.oy += dy;
+  }
+}
+
+// Set a box part's four corners around a centre, at rest.
+function placeBox(part, cx, cy) {
+  const s = (part.size || 34) / 2;
+  const corners = [
+    [cx - s, cy - s],
+    [cx + s, cy - s],
+    [cx + s, cy + s],
+    [cx - s, cy + s],
+  ];
+  part.particles.forEach((p, i) => {
+    p.x = p.ox = corners[i][0];
+    p.y = p.oy = corners[i][1];
+  });
+}
+
 export function stageShot(name, world, fx, audio) {
+  // No zoom unless a shot below asks for one.
+  world.camera = null;
   const labels = {
     start: 'CRUMBLEWORKS — pick a contract, build with the toolbar, press PLAY to test it',
     build: 'BUILD MODE — half a truss bridge across the ravine, ghost beam preview, budget on the left',
@@ -77,6 +103,15 @@ export function stageShot(name, world, fx, audio) {
     world.ghost = { kind: 'beam', x1: 640, y1: 634, x2: 730, y2: 592 };
     world.selectedPart = 'beam-wood';
     world.spent = 240; // 12 wood beams at $20, as the player would pay
+    // The contract's crates spawn hovering over the gap; rest them on the
+    // bridge instead so the shot shows what the bridge is for. They sit
+    // on the truss top chord (y=592), clear of the diagonals below it —
+    // on the deck itself they would hide behind the X-bracing.
+    world.crates.forEach((c, i) => placeBox(c, 470 + i * 75, 592 - 17));
+    // Zoom on the bridge so it fills the visible strip. The focus sits
+    // low enough that the ground still reaches the bottom bar — a higher
+    // focus leaves a bare sky band under the ravine.
+    world.camera = { x: 640, y: 520, z: 1.5 };
     return labels.build;
   }
 
@@ -84,21 +119,42 @@ export function stageShot(name, world, fx, audio) {
     world.loadContract(3); // Demolition Day
     world.mode = 'play';
     world.unfreezeProps();
-    // Two barrels tucked against the tower base, then set them off.
-    const b1 = world.spawnBarrel(930, GROUND_Y - 16, 'barrel', true);
-    const b2 = world.spawnBarrel(1030, GROUND_Y - 16, 'barrel', true);
+    // Restage: move the contract tower from the far right (x≈980, half
+    // hidden behind the side panel) to the centre of the visible strip,
+    // and widen it with a second column so the collapse fills the frame.
+    // The goal measures each piece from where it starts, so move the
+    // goal's recorded start positions by the same shift.
+    const dx = 610 - 980;
+    for (const part of world.demolitionTower) shiftPart(part, dx, 0);
+    for (const s of world.goal.start || []) s.x += dx;
+    // Second column of old boxes beside the tower, tied in with beams.
+    for (let row = 0; row < 5; row++) {
+      const y = GROUND_Y - 20 - row * 44;
+      world.spawnBox(690, y, 40, 'old', 'box', true);
+      if (row % 2 === 0) {
+        world.spawnBeam(568, y - 18, 712, y - 18, 'wood', 'beam-wood', true);
+      }
+    }
+    // Three barrels across the widened base, then set them off.
+    const b1 = world.spawnBarrel(560, GROUND_Y - 16, 'barrel', true);
+    const b2 = world.spawnBarrel(640, GROUND_Y - 16, 'barrel', true);
+    const b3 = world.spawnBarrel(720, GROUND_Y - 16, 'barrel', true);
     runSteps(world, fx, audio, 24);
     if (b1) world.detonate(b1);
     if (b2) world.detonate(b2);
-    fx.explosion(980, GROUND_Y - 40);
+    if (b3) world.detonate(b3);
+    fx.explosion(640, GROUND_Y - 40);
     // Capture while the debris is still mid-air, not after it has settled.
-    runSteps(world, fx, audio, 28);
-    fx.explosion(980, GROUND_Y - 90); // fresh sparks and dust for the camera
-    fx.dust(900, GROUND_Y - 120, 16);
-    fx.dust(1060, GROUND_Y - 100, 16);
+    runSteps(world, fx, audio, 18);
+    fx.explosion(640, GROUND_Y - 90); // fresh sparks and dust for the camera
+    fx.dust(560, GROUND_Y - 140, 20);
+    fx.dust(720, GROUND_Y - 120, 20);
+    fx.dust(640, GROUND_Y - 200, 14);
     world.slowMo = 0.8;
     world.message = 'SLOW-MO COLLAPSE!';
     world.messageAt = world.time;
+    // Zoom on the tower so it fills the visible strip.
+    world.camera = { x: 640, y: 430, z: 1.4 };
     // The tower may already count as demolished — keep the shot in play
     // mode so the win card does not cover the collapse.
     if (world.mode === 'win') {
@@ -132,7 +188,14 @@ export function stageShot(name, world, fx, audio) {
     if (w1 && a) world.spawnBeam(w1.particles[0].x, w1.particles[0].y, 280, GROUND_Y - 60, 'steel', 'beam-steel', true);
     if (w2 && a) world.spawnBeam(w2.particles[0].x, w2.particles[0].y, 420, GROUND_Y - 60, 'steel', 'beam-steel', true);
     runSteps(world, fx, audio, 200);
-    fx.dust(340, GROUND_Y - 6, 18);
+    // Dust at the cart's wheels, wherever it has driven to.
+    if (w1) fx.dust(w1.particles[0].x, GROUND_Y - 6, 18);
+    if (w2) fx.dust(w2.particles[0].x, GROUND_Y - 6, 12);
+    // Zoom on the cart and the flag together: the flag pole lands fully
+    // in frame with margin, and the cart reads big instead of a speck —
+    // but keep the zoom modest so the cart's tail stays clear of the
+    // left toolbar.
+    world.camera = { x: 860, y: 510, z: 1.5 };
     // No message banner here: the caption bar above already says it,
     // and the banner would print on top of it.
     return labels.vehicle;

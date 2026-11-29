@@ -4,7 +4,10 @@ import { GROUND_Y, PALETTE, PARTS, WORLD_H, WORLD_W } from './config.js';
 
 // --- canvas painting -------------------------------------------------------
 
-function drawSky(ctx, time) {
+// The sky backdrop (gradient, low sun, drifting clouds) always paints
+// the whole canvas untransformed, so a zoomed camera never leaves a
+// bare edge at the frame.
+function drawSkyBackground(ctx, time) {
   const grad = ctx.createLinearGradient(0, 0, 0, WORLD_H);
   grad.addColorStop(0, PALETTE.skyTop);
   grad.addColorStop(0.55, PALETTE.skyMid);
@@ -29,7 +32,11 @@ function drawSky(ctx, time) {
     ctx.ellipse(cx + 40, cy + 8, 48, 12, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Parallax hills, far then near.
+}
+
+// Parallax hills, far then near. Part of the world, so they zoom with
+// the camera.
+function drawHills(ctx, time) {
   ctx.fillStyle = PALETTE.hillFar;
   ctx.beginPath();
   ctx.moveTo(0, 560);
@@ -388,12 +395,23 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
 
   function draw(world, fx, shotLabel) {
+    drawSkyBackground(ctx, world.time);
+    // A staged shot may set world.camera = {x, y, z}: zoom the world
+    // layer on that focus point (the screen centre stays on it). The sky
+    // backdrop, flash, banner and caption stay untransformed, and with no
+    // camera the frame is exactly as before.
+    const cam = world.camera;
     ctx.save();
+    if (cam) {
+      ctx.translate(WORLD_W / 2, WORLD_H / 2);
+      ctx.scale(cam.z, cam.z);
+      ctx.translate(-cam.x, -cam.y);
+    }
     const shake = Math.max(world.shake, fx.shake);
     if (shake > 0.5) {
       ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     }
-    drawSky(ctx, world.time);
+    drawHills(ctx, world.time);
     drawGround(ctx, world);
     drawStatics(ctx, world);
     // Ghost preview while dragging a beam/spring/rope.
